@@ -218,3 +218,13 @@ def test_x_forwarded_for_does_not_pick_the_client(monkeypatch):
     for i in range(2):
         get(client, "/about", headers={"X-Forwarded-For": f"198.51.100.{i}"})
     assert get(client, "/about", headers={"X-Forwarded-For": "198.51.100.77"}).status_code == 429
+
+
+def test_referral_prefill_is_never_on_in_public_mode(monkeypatch):
+    monkeypatch.setenv("HIM_PUBLIC", "1")
+    calls = []
+    app = create_app(referral_extractor=lambda note: calls.append(note) or {"review": []})
+    c = app.test_client()
+    r = c.post("/referrals/prefill", json={"note": "pt needs endo"}, headers={"Host": "127.0.0.1:5050"})
+    assert r.status_code in (403, 404, 405) and calls == []
+    assert c.get("/referrals", headers={"Host": "127.0.0.1:5050"}).status_code == 404

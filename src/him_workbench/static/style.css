@@ -304,6 +304,16 @@ body.public main { margin: 0 auto; max-width: 1000px; }
 .roi-form label, .ref-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--jelly); }
 .roi-form input, .roi-form select, .ref-form input, .ref-form select, .ref-form textarea { height: 34px; }
 .ref-form textarea { height: 60px; font: inherit; resize: vertical; }
+.ref-prefill { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; max-width: 900px; margin: 8px 0 4px; }
+.ref-prefill label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; flex: 1 1 100%; }
+.ref-prefill textarea { height: 60px; font: inherit; resize: vertical; }
+.ref-prefill p { flex: 1 1 100%; margin: 0; font-size: 12px; }
+.ref-tag { font-size: 11px; font-weight: 600; }
+.ref-tag.verified { color: var(--jelly-dim); }
+.ref-tag.please_review, .ref-tag.missing { color: var(--ember-text); }
+.ref-checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.ref-checks label { flex-direction: row; align-items: center; gap: 6px; }
+.ref-checks[hidden] { display: none; }
 .roi-form .roi-msg, .ref-form .ref-msg { grid-column: 1 / -1; min-height: 1em; }
 td.mono { white-space: nowrap; }
 

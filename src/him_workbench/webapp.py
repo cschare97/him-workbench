@@ -33,6 +33,7 @@ from . import smart_fhir
 from . import cda
 from . import analytics
 from . import sync_diagnostic as sync_mod
+from . import referral_prefill
 from . import referrals as referrals_mod
 from .referrals import ReferralError, ReferralStore
 from .docsearch import NoteIndex
@@ -159,7 +160,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
                chart_files: dict | None = None, roi_store: RoiStore | None = None,
                referral_store: ReferralStore | None = None, notes_embed=None, today=None,
                ccd_files: list | None = None, quality_history=None, demo_data: bool = False,
-               sync_data: dict | None = None) -> Flask:
+               sync_data: dict | None = None, referral_extractor=None) -> Flask:
     app = Flask(__name__)
     app.jinja_env.filters["clean"] = clean
     public = os.environ.get("HIM_PUBLIC") == "1"
@@ -171,6 +172,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
         sync_data = sync_mod.make_demo()[0]
     roi = roi_store or RoiStore(":memory:")
     referrals = referral_store or ReferralStore(":memory:")
+    prefill_fn = None if public else referral_extractor  # never on the public demo
     get_today = today or date.today
     patients = patients or []
     by_id = {p.id: p for p in patients}
@@ -487,7 +489,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
                                today=t, summary=referrals.summary(t), status=status, name_of=name_of,
                                statuses=referrals_mod.LABELS, priorities=referrals_mod.PRIORITIES,
                                coordinators=referrals_mod.COORDINATORS, days=referrals.followup_days,
-                               patients=patients[:300], have_patients=bool(patients))
+                               patients=patients[:300], have_patients=bool(patients), prefill_on=bool(prefill_fn))
 
     @app.get("/referrals/<int:rid>")
     def referral_detail(rid):
@@ -523,6 +525,18 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
                 created=d.get("created") or None, today=get_today())
         r = _ref_json(go)
         return jsonify(ok=True, id=out["id"]) if out else r
+
+    @app.post("/referrals/prefill")
+    def referral_prefill_note():
+        if not prefill_fn:
+            return jsonify(error="Prefill from a note is off. Set HIM_REFERRAL_EXTRACTOR_URL to turn it on."), 404
+        d = request.get_json(silent=True) or {}
+        try:
+            return jsonify(referral_prefill.prefill(d.get("note"), prefill_fn))
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        except referral_prefill.PrefillError as e:
+            return jsonify(error=str(e)), 502
 
     @app.post("/referrals/<int:rid>/status")
     def referral_status(rid):
