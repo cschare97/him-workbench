@@ -4,25 +4,35 @@
 <p class="lede">Specialty referrals logged outside any EHR's own referral table (synthetic only). The point is catching the ones that stall: sent with nothing scheduled after {{ days }} days gets flagged "no response." Not tied to any regulatory deadline&mdash;{{ days }} is a setting.</p>
 
 <h3>Log a referral</h3>
+{% if prefill_on %}
+<div class="ref-prefill">
+  <label>Paste a referral note (synthetic only) to fill in the form below
+    <textarea id="ref-note" maxlength="2000" placeholder="pt needs endo, uncontrolled DM, dx E11.65, Dr. Lee, BCBS"></textarea>
+  </label>
+  <button type="button" id="ref-prefill-btn">Fill in from note</button>
+  <span class="ref-prefill-msg" role="status"></span>
+  <p class="dim">The note goes to the referral extractor on this computer, nothing else. <strong>Verified</strong> = copied by a fixed rule. <strong>Please review</strong> = the model's reading; tick "checked" before saving. Nothing is saved until you log the referral.</p>
+</div>
+{% endif %}
 <form class="ref-form" data-ref="/referrals/new" autocomplete="off">
   <label>Patient
     {% if have_patients %}
     <select name="patient_id" required>{% for p in patients %}<option value="{{ p.id }}">{{ p.first }} {{ p.last }} ({{ p.dob }})</option>{% endfor %}</select>
     {% else %}<input name="patient_id" maxlength="60" required>{% endif %}
   </label>
-  <label>Specialty
+  <label>Specialty <span class="ref-tag" data-tag="specialty"></span>
     <input name="specialty" maxlength="100" required placeholder="e.g. Cardiology">
   </label>
-  <label>Priority
+  <label>Priority <span class="ref-tag" data-tag="priority"></span>
     <select name="priority" required>{% for p in priorities %}<option>{{ p }}</option>{% endfor %}</select>
   </label>
   <label>Diagnosis
     <input name="diagnosis" maxlength="300" placeholder="e.g. Palpitations">
   </label>
-  <label>ICD-10-CM codes
+  <label>ICD-10-CM codes <span class="ref-tag" data-tag="icd10_codes"></span>
     <input name="icd10_codes" maxlength="200" placeholder="e.g. R00.2 (optional, comma-separated)">
   </label>
-  <label>Referring provider
+  <label>Referring provider <span class="ref-tag" data-tag="referring_provider"></span>
     <input name="referring_provider" maxlength="300" required placeholder="who is sending this referral">
   </label>
   <label>Receiving provider
@@ -31,12 +41,13 @@
   <label>Referral coordinator
     <select name="coordinator">{% for c in coordinators %}<option>{{ c }}</option>{% endfor %}</select>
   </label>
-  <label style="grid-column: 1 / -1">Reason for referral
+  <label style="grid-column: 1 / -1">Reason for referral <span class="ref-tag" data-tag="reason"></span>
     <textarea name="reason" maxlength="300" required placeholder="Evaluation of intermittent palpitations"></textarea>
   </label>
-  <label style="grid-column: 1 / -1">Notes
+  <label style="grid-column: 1 / -1">Notes <span class="ref-tag" data-tag="notes"></span>
     <textarea name="notes" maxlength="300" placeholder="additional notes (optional)"></textarea>
   </label>
+  <div class="ref-checks" hidden></div>
   <button type="submit">Log referral</button>
   <span class="ref-msg warn" role="alert"></span>
 </form>

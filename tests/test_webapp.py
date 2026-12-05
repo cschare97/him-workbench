@@ -858,3 +858,55 @@ def test_real_server_sends_one_server_header_without_versions(tmp_path):
         srv.shutdown()
         t.join(timeout=5)
     assert servers == ["him-workbench"]
+
+
+# ---- referral prefill from a pasted note (local extractor, off by default) ----
+PREFILL_ANSWER = {"review": [
+    {"field": "specialty", "value": "Endocrinology", "status": "please_review", "why": "model's reading of the note"},
+    {"field": "reason", "value": "Uncontrolled diabetes", "status": "please_review", "why": "model's reading of the note"},
+    {"field": "urgency", "value": None, "status": "missing", "why": "not in the note"},
+    {"field": "referring_provider", "value": "Dr. Lee", "status": "verified", "why": "copied as written in the note"},
+    {"field": "insurance", "value": "BCBS", "status": "verified", "why": "matched the payer list"},
+    {"field": "icd10", "value": "E11.65", "status": "verified", "why": "copied from the note, billable in CMS FY2027"},
+]}
+
+
+def test_referral_prefill_is_off_by_default_and_page_has_no_paste_box(tmp_path):
+    c = _referrals_app(tmp_path).test_client()
+    assert b"ref-prefill" not in c.get("/referrals", headers=HDR).data
+    r = c.post("/referrals/prefill", json={"note": "pt needs endo"}, headers=HDR)
+    assert r.status_code == 404 and "HIM_REFERRAL_EXTRACTOR_URL" in r.get_json()["error"]
+
+
+def test_referral_prefill_fills_form_fields_with_statuses(tmp_path):
+    from datetime import date
+    from him_workbench.referrals import ReferralStore
+    seen = []
+    app = make(tmp_path, referral_store=ReferralStore(":memory:"), today=lambda: date(2026, 10, 24),
+               referral_extractor=lambda note: seen.append(note) or PREFILL_ANSWER)
+    c = app.test_client()
+    assert b'id="ref-prefill-btn"' in c.get("/referrals", headers=HDR).data
+    r = c.post("/referrals/prefill", json={"note": "pt needs endo, uncontrolled DM, dx E11.65, Dr. Lee, BCBS"},
+               headers=HDR)
+    out = r.get_json()
+    assert r.status_code == 200 and seen == ["pt needs endo, uncontrolled DM, dx E11.65, Dr. Lee, BCBS"]
+    assert out["fields"]["priority"] == "" and out["fields"]["notes"] == "Insurance: BCBS"
+    assert out["fields"]["icd10_codes"] == "E11.65"
+    assert {x["field"] for x in out["review"] if x["status"] == "please_review"} == {"specialty", "reason"}
+    assert c.post("/referrals/prefill", json={"note": " "}, headers=HDR).status_code == 400
+
+
+def test_referral_prefill_explains_when_the_extractor_is_down(tmp_path):
+    from him_workbench.referral_prefill import PrefillError
+
+    def down(note):
+        raise PrefillError("The referral extractor is not running.")
+    c = make(tmp_path, referral_extractor=down).test_client()
+    r = c.post("/referrals/prefill", json={"note": "pt needs endo"}, headers=HDR)
+    assert r.status_code == 502 and "not running" in r.get_json()["error"]
+
+
+def test_referral_prefill_needs_the_page_token(tmp_path):
+    c = make(tmp_path, referral_extractor=lambda note: PREFILL_ANSWER).test_client()
+    c.send_token = False
+    assert c.post("/referrals/prefill", json={"note": "pt needs endo"}, headers=HDR).status_code == 403

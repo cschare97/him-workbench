@@ -30,6 +30,7 @@ from him_workbench.cda import ccd_files_from
 from him_workbench.chart import chart_files_from
 from him_workbench.medlineplus import MedlinePlusClient
 from him_workbench.roi import RoiStore
+from him_workbench.referral_prefill import from_env as referral_extractor_from_env
 from him_workbench.referrals import ReferralStore
 from him_workbench.rxnorm import RxNormClient
 
@@ -78,6 +79,13 @@ def main() -> None:
     if "--sync" in args:
         from him_workbench.sync_diagnostic import load as load_sync
         sync_data = load_sync(args[args.index("--sync") + 1])
+    try:
+        referral_extractor = referral_extractor_from_env()
+    except ValueError as exc:
+        sys.exit(str(exc))
+    if referral_extractor:
+        print("Referral prefill ON: notes pasted on the Referrals page go to the local extractor on this computer "
+              f"({os.environ['HIM_REFERRAL_EXTRACTOR_URL']}).")
     demo = "--demo-data" in args
     base = "data/demo" if demo else "data"
     if demo:
@@ -85,7 +93,7 @@ def main() -> None:
     create_app(icd=icd, hcpcs=hcpcs, patients=patients, model=model, drugs=drugs, education=education, patient_source=source,
                chart_files=chart_files, ccd_files=ccd_files, roi_store=RoiStore(f"{base}/roi.db"),
                referral_store=ReferralStore(f"{base}/referrals.db"), quality_history=QualityHistory(f"{base}/quality.db"),
-               demo_data=demo, sync_data=sync_data).run(host="127.0.0.1", port=port, request_handler=QuietRequestHandler)
+               demo_data=demo, sync_data=sync_data, referral_extractor=referral_extractor).run(host="127.0.0.1", port=port, request_handler=QuietRequestHandler)
 
 
 if __name__ == "__main__":
