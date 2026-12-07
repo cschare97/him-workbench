@@ -164,7 +164,7 @@ def test_data_quality_view_counts_cms122_passes_on_low_values():
 
 def test_care_gaps_page_shows_data_quality_notes(public):
     html = get(public, "/care-gaps").get_data(as_text=True)
-    if webapp.load_data_quality(webapp.Path(webapp.__file__).resolve().parents[2]):
+    if webapp.load_data_quality(webapp.repo_root()):
         assert "Data-quality notes" in html and "pass CMS122 on a most recent A1c under 4%" in html
 
 

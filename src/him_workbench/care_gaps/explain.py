@@ -28,8 +28,9 @@ import urllib.request
 from pathlib import Path
 
 from .spec_loader import BASE as SPEC_BASE, PUBLIC_TEXT_OK, SPECS as SPEC_FILES, load as load_specs
+from ..paths import repo_root
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = repo_root()
 SNAPSHOT = REPO / "data" / "care_gaps.json"
 
 KIND_LABELS = {"care": "Care gap", "documentation": "Documentation gap", "open order": "Open order"}

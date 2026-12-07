@@ -27,3 +27,6 @@ credentials*
 
 !data/injected_gaps.json
 !data/data_quality.json
+
+# local pip install output
+build/

@@ -30,6 +30,7 @@ import re
 import sys
 import urllib.request
 from pathlib import Path
+from ..paths import repo_root
 
 BASE = "https://ecqi.healthit.gov/sites/default/files/ecqm/measures/"
 SPECS = {
@@ -48,7 +49,7 @@ SECTIONS = ("Description", "Initial Population", "Denominator", "Denominator Exc
 META = ("eCQM Title", "CMS ID", "eCQM Version Number", "Measurement Period", "Measure Steward",
         "Copyright", "Disclaimer")
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = repo_root()
 CACHE = REPO / "data" / "cache" / "ecqm"
 PARSED = CACHE / "specs.json"
 
