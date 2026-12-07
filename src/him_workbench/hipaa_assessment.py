@@ -27,9 +27,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from .paths import repo_root
 
 MET, PARTIAL, NOT_MET, NA, ORG, RECHECK = "Met", "Partly met", "Not met", "Not applicable", "Organizational", "RE-CHECK"
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repo_root()
 
 
 # ---- checks: each returns (ok, what it looked for) ---------------------------------------------------------

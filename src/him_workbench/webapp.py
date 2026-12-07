@@ -14,6 +14,8 @@ import secrets
 import threading
 import time
 from pathlib import Path
+
+from .paths import repo_root
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
@@ -594,7 +596,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
 
     @app.get("/care-gaps")
     def care_gaps_page():
-        snapshot = Path(__file__).resolve().parents[2] / "data" / "care_gaps.json"
+        snapshot = repo_root() / "data" / "care_gaps.json"
         d = json.loads(snapshot.read_text(encoding="utf-8")) if snapshot.exists() else None
         measure = request.args.get("measure", "").strip()
         if measure not in {"CMS122", "CMS131", "CMS951"}:
@@ -602,7 +604,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
         kind = request.args.get("kind", "").strip()
         if kind not in CARE_GAP_KINDS:
             kind = ""
-        dqv = data_quality_view(load_data_quality(Path(__file__).resolve().parents[2]), d)
+        dqv = data_quality_view(load_data_quality(repo_root()), d)
         return render_template("care_gaps.html", active=None, nav="care_gaps", page_title="Care gaps",
                                d=d, measure=measure, kind=kind, kind_labels=CARE_GAP_KINDS,
                                rows=care_gap_rows(d, measure, kind) if d else [], dqv=dqv)
@@ -616,7 +618,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
     def care_gap_explain_page():
         from .care_gaps import explain as cg_explain
 
-        snapshot = Path(__file__).resolve().parents[2] / "data" / "care_gaps.json"
+        snapshot = repo_root() / "data" / "care_gaps.json"
         if not snapshot.exists():
             abort(404)
         d = json.loads(snapshot.read_text(encoding="utf-8"))
@@ -636,7 +638,7 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
                                  generate=generate)
         if v is None:
             abort(404)
-        dq = load_data_quality(Path(__file__).resolve().parents[2]) or {}
+        dq = load_data_quality(repo_root()) or {}
         dq_patient = next((p for p in dq.get("patients", []) if p["id"] == request.args.get("pid", "")), None)
         return render_template("care_gap_explain.html", active=None, nav="care_gaps",
                                page_title=f"{v['patient_name']}: {v['measure']}", v=v, models=models, model=model,
