@@ -323,3 +323,28 @@ def test_evidence_does_not_change_results():
     a1c(p, date(2026, 9, 1), 9.6)
     statuses = [(r.measure, r.status, r.kind) for r in evaluate(p)]
     assert statuses == [(f(p).measure, f(p).status, f(p).kind) for f in (cms122, cms131, cms951)]
+
+
+# --- CMS122: blank result on the most recent test (spec: "Without Result") ---
+
+def test_blank_latest_a1c_fails_even_with_older_good_value():
+    p = make_patient()
+    a1c(p, date(2026, 4, 1), 7.1)
+    a1c(p, date(2026, 10, 12), None)   # specimen rejected
+    result = cms122(p)
+    assert result.status == "met"
+    assert "has no result" in result.reason
+
+
+def test_blank_and_valued_same_day_uses_the_value():
+    p = make_patient()
+    a1c(p, date(2026, 10, 12), None)
+    a1c(p, date(2026, 10, 12), 7.5)    # repeat draw the same day
+    assert cms122(p).status == "not met"
+
+
+def test_blank_older_result_is_ignored_when_newer_has_value():
+    p = make_patient()
+    a1c(p, date(2026, 4, 1), None)
+    a1c(p, date(2026, 10, 12), 7.5)
+    assert cms122(p).status == "not met"
