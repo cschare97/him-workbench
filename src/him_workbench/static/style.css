@@ -208,7 +208,7 @@ details[open] summary { margin-bottom: 8px; }
 .cover.match span { color: var(--teal-light); }
 
 .panel { background: var(--tex-shapes); border: 1px solid var(--hair); border-radius: 3px; padding: 14px 16px; margin: 14px 0; }
-.note { border-left: 3px solid var(--ember); padding: 4px 0 4px 12px; color: var(--jelly); margin: 12px 0; max-width: 70ch; }
+.note { border-left: 3px solid var(--ember); padding: 4px 0 4px 12px; color: var(--jelly); margin: 12px 0; max-width: 70ch; overflow-wrap: anywhere; }
 .note.info { border-left-color: var(--teal); }
 .empty { color: var(--jelly-dim); padding: 22px 0; max-width: 62ch; }
 
