@@ -148,7 +148,7 @@ def cms122(facts):
         return MeasureResult(name, "not in denominator", why)
     if _in_hospice_or_palliative(facts):
         return MeasureResult(name, "excluded", "hospice or palliative care in the period")
-    a1cs = [o for o in _results_in_period(facts, A1C_LOINC) if o.value is not None]
+    a1cs = _results_in_period(facts, A1C_LOINC)
     if not a1cs:
         missing = "no structured A1c result in the period (a missing result counts as >9%)"
         noted = _note_mention(facts, A1C_NOTE)
@@ -160,9 +160,16 @@ def cms122(facts):
             return MeasureResult(name, "met", f"{missing}; an A1c was ordered on {ordered} "
                                  "but no result came back", OPEN_ORDER)
         return MeasureResult(name, "met", missing, CARE)
+    # Pick the most recent test FIRST, then look at its value. Dropping blank results
+    # before this step would grade an older value and could hide a failing patient.
     latest_day = max(o.day for o in a1cs)
+    values = [o.value for o in a1cs if o.day == latest_day and o.value is not None]
+    if not values:
+        # Spec: "Has Most Recent Glycemic Status Assessment Without Result" counts as >9%.
+        return MeasureResult(name, "met", f"most recent A1c on {latest_day} has no result "
+                             "(a test without a result counts as >9%); a redraw is needed", CARE)
     # Spec: if several results share the latest date, use the lowest.
-    latest = min(o.value for o in a1cs if o.day == latest_day)
+    latest = min(values)
     if latest > 9.0:
         return MeasureResult(name, "met", f"most recent A1c {latest}% on {latest_day} is above 9%", CARE)
     return MeasureResult(name, "not met", f"most recent A1c {latest}% on {latest_day}")
