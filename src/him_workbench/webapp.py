@@ -373,7 +373,12 @@ def create_app(*, icd: ICD10Index | None = None, hcpcs: HCPCSIndex | None = None
 
     @app.get("/duplicates")
     def duplicates_page():
-        n = max(5, min(int(request.args.get("n", 20) or 20), 200))
+        raw = request.args.get("n", "20")
+        try:
+            n = int(raw or 20)
+        except ValueError:
+            abort(400, "The page size 'n' must be a whole number.")
+        n = max(5, min(n, 200))
         pairs = []
         for r in st.dups[:n]:
             a, b = by_id.get(r.a), by_id.get(r.b)

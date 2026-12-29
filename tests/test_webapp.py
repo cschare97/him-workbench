@@ -73,6 +73,13 @@ def test_duplicates_page_shows_the_pair(client):
     assert b"Robert Alvarado and Bob Alvarado" in client.get("/duplicates", headers=HDR).data
 
 
+def test_duplicates_page_rejects_a_bad_page_size(client):
+    bad = client.get("/duplicates?n=abc", headers=HDR)
+    assert bad.status_code == 400 and b"whole number" in bad.data
+    assert client.get("/duplicates?n=12", headers=HDR).status_code == 200
+    assert client.get("/duplicates?n=", headers=HDR).status_code == 200
+
+
 def test_codes_page_finds_code(client):
     assert b"A00.0" in client.get("/codes?q=alpha", headers=HDR).data
 

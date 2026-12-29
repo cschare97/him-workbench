@@ -203,6 +203,32 @@ def test_xlsx_export_has_headers_and_real_types(tmp_path):
     assert rows[2][1] is None and rows[2][3] is None            # blanks stay blank
 
 
+def test_export_escapes_formula_text_but_keeps_negative_numbers_numeric(stores, tmp_path):
+    # A free-text value that looks like a formula must not become a live formula in the CSV
+    # or the workbook, while a negative days_left (an overdue ROI request) stays a number.
+    from him_workbench.analytics import export_xlsx
+    refs, roi = stores
+    refs.create("p9", "=2+2", "routine", "r", referring_provider="@evil", created=day(3), today=day(3))
+    export_csv(tmp_path / "out", refs, roi, None, T)
+    with (tmp_path / "out/referrals.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    formula = next(r for r in rows if r["referral_id"] == "4")
+    assert formula["specialty"] == "'=2+2" and formula["referring_provider"] == "'@evil"
+    with (tmp_path / "out/roi_requests.csv").open(newline="") as f:
+        roi_rows = list(csv.DictReader(f))
+    overdue = next(r for r in roi_rows if r["request_id"] == "3")
+    assert overdue["days_left"] == "-15"                       # no quote: still a number, not text
+    openpyxl = pytest.importorskip("openpyxl")
+    export_xlsx(tmp_path / "out")
+    wb = openpyxl.load_workbook(tmp_path / "out/powerbi.xlsx")
+    ws = wb["referrals"]
+    ref_row = next(r for r in ws.iter_rows(min_row=2) if r[0].value == 4)
+    assert ref_row[1].value == "'=2+2" and ref_row[1].data_type == "s"   # text, not a formula
+    ws = wb["roi_requests"]
+    roi_row = next(r for r in ws.iter_rows(min_row=2) if r[0].value == 3)
+    assert roi_row[16].value == -15 and isinstance(roi_row[16].value, int)
+
+
 def test_xlsx_export_without_csvs_is_a_clear_error(tmp_path):
     pytest.importorskip("openpyxl")
     from him_workbench.analytics import export_xlsx

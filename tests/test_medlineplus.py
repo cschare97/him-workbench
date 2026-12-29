@@ -37,6 +37,19 @@ def test_parse_keeps_text_and_credit_and_drops_related_links():
     assert item["credit"] == "Source: Test Institute"
 
 
+def test_parse_drops_links_that_are_not_http_or_https():
+    feed = {"feed": {"entry": [
+        {"title": "Good", "link": {"href": "https://medlineplus.gov/good.html"}, "summary": "<p>g</p>"},
+        {"title": "Upper", "link": {"href": "HTTPS://medlineplus.gov/upper.html"}, "summary": "<p>u</p>"},
+        {"title": "Bad", "link": {"href": "javascript:alert(1)"}, "summary": "<p>b</p>"},
+        {"title": "Also bad", "link": {"href": "data:text/html,<script>alert(1)</script>"}, "summary": "<p>c</p>"},
+        {"title": "Malformed", "link": {"href": "http://[bad"}, "summary": "<p>m</p>"},
+    ]}}
+    items = parse(feed)
+    assert [i["title"] for i in items] == ["Good", "Upper"]
+    assert "javascript:" not in json.dumps(items) and "data:text/html" not in json.dumps(items)
+
+
 def test_long_summary_is_shortened():
     feed = {"feed": {"entry": [{"title": "T", "link": {"href": "https://x"}, "summary": "<p>" + "word " * 400 + "</p>"}]}}
     assert len(parse(feed)[0]["summary"]) < 620 and parse(feed)[0]["summary"].endswith("...")
@@ -100,6 +113,23 @@ def test_topics_xml_parses_title_summary_credit_and_total():
     pages, total = parse_topics(XML)
     assert total == 7 and pages[0]["title"] == "The Alpha Condition"
     assert pages[0]["summary"] == "Alpha is a test condition." and pages[0]["credit"] == "Source: Test Institute"
+
+
+def test_topics_drops_links_that_are_not_http_or_https():
+    from him_workbench.medlineplus import parse_topics
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<nlmSearchResult><term>alpha</term><count>2</count><retmax>2</retmax>
+<list num="2" start="0" per="2">
+<document url="https://medlineplus.gov/alpha.html" rank="0">
+<content name="title">The Alpha Condition</content>
+<content name="FullSummary">&lt;p&gt;Alpha is a test condition.&lt;/p&gt;</content>
+</document>
+<document url="javascript:alert(1)" rank="1">
+<content name="title">The Bad Condition</content>
+<content name="FullSummary">&lt;p&gt;Bad is a test condition.&lt;/p&gt;</content>
+</document></list></nlmSearchResult>"""
+    pages, total = parse_topics(xml)
+    assert total == 2 and [p["title"] for p in pages] == ["The Alpha Condition"]
 
 
 def test_topics_refuses_entities_and_unknown_xml():

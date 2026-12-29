@@ -132,6 +132,21 @@ def _href(link) -> str:
     return link.get("href", "") if isinstance(link, dict) else ""
 
 
+ALLOWED_URL_SCHEMES = ("http", "https")
+
+
+def _safe_url(url: str) -> str:
+    """Only http(s) links are shown. Anything else — javascript:, data:, a bare relative
+    path — comes back as "" so the entry is left out. The learn page's CSP would block
+    javascript: links too; this is the check that does not depend on the browser."""
+    url = url.strip()
+    try:
+        scheme = urllib.parse.urlsplit(url).scheme
+    except ValueError:  # malformed, e.g. "http://[bad"
+        return ""
+    return url if scheme in ALLOWED_URL_SCHEMES else ""
+
+
 def parse(data: dict) -> list[dict]:
     feed = data.get("feed") if isinstance(data, dict) else None
     if not isinstance(feed, dict):
@@ -141,9 +156,12 @@ def parse(data: dict) -> list[dict]:
         entries = [entries]
     out = []
     for e in entries:
-        title, url = _val(e.get("title")), _href(e.get("link"))
-        if not title or not url:
+        title, raw_url = _val(e.get("title")), _href(e.get("link"))
+        if not title or not raw_url:
             raise MedlinePlusError("MedlinePlus Connect returned an entry this tool does not recognize.")
+        url = _safe_url(raw_url)
+        if not url:
+            continue  # a link this tool will not show (not http/https): leave it out, keep the rest
         p = _Summary()
         p.feed(_val(e.get("summary")))
         text = _squash(p.main)
@@ -196,6 +214,9 @@ def parse_topics(xml_text: str) -> tuple[list[dict], int]:
                 body = fields.get("snippet")
         if not title or not url:
             raise MedlinePlusError("MedlinePlus returned an entry this tool does not recognize.")
+        url = _safe_url(url)
+        if not url:
+            continue  # a link this tool will not show (not http/https): leave it out, keep the rest
         text, credit = _shorten("".join(body.itertext())) if body is not None else ("", "")
         item = {"title": title, "url": url, "summary": text}
         if credit:
