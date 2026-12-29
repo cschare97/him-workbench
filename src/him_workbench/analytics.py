@@ -207,12 +207,40 @@ ROI_COLUMNS = ["request_id", "requester_type", "status", "state", "received", "r
                "days_left", "overdue"]
 
 
+# Free-text columns in the fact tables: operator-entered values that can hold anything, so a
+# leading = + - @ | % would be read as a formula when the CSV or workbook is opened.
+# Numeric columns are ints/floats by construction and are never escaped, so a negative
+# days_left stays a number in Power BI. A new free-text column belongs in this set.
+FORMULA_TEXT_COLUMNS = frozenset({
+    "specialty", "priority", "coordinator", "referring_provider", "receiving_provider",
+    "status", "state", "requester_type", "source", "kind", "metric", "label",
+})
+
+_FORMULA_LEADERS = "=+-@|%"
+
+
+def _escape_formula(value):
+    """Prefix a leading quote when a text cell could be read as a spreadsheet formula.
+
+    Only the value is checked here; the caller decides which fields are free text.
+    Numbers pass through untouched, and a value already starting with a quote is left
+    alone, so a CSV written by an older version is not double-escaped.
+    """
+    if not isinstance(value, str):
+        return value
+    stripped = value.lstrip(" \t\r\n")
+    if stripped and stripped[0] in _FORMULA_LEADERS:
+        return "'" + value
+    return value
+
+
 def _write(path: Path, rows: list[dict], fields: list[str] | None = None) -> int:
     fields = fields or (list(rows[0]) if rows else [])
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
-        w.writerows(rows)
+        w.writerows([{k: (_escape_formula(v) if k in FORMULA_TEXT_COLUMNS else v)
+                      for k, v in row.items()} for row in rows])
     return len(rows)
 
 
@@ -275,7 +303,10 @@ def export_xlsx(out_dir: str | Path, name: str = "powerbi.xlsx") -> dict[str, in
         ws = wb.create_sheet(f.stem)
         ws.append(header)
         for r in range(len(body)):
-            ws.append([cols[i][r] for i in range(len(header))])
+            # Defense in depth: a CSV written by an older version, or by hand, must not turn
+            # into a live formula here. Free-text cells only; typed numbers pass through.
+            ws.append([_escape_formula(cols[i][r]) if header[i] in FORMULA_TEXT_COLUMNS else cols[i][r]
+                       for i in range(len(header))])
         for c, col in enumerate(cols, start=1):
             if col and isinstance(next((v for v in col if v is not None), None), date):
                 for cell in ws.iter_rows(min_row=2, min_col=c, max_col=c):
